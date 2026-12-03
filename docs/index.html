@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>a800-ep-xray — 8-GPU NVIDIA A800 NVLink Matrix &amp; MoE EP Straggler Explorer</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --panel2: #182133;
+    --border: #243047;
+    --text: #e6edf7;
+    --muted: #8ea0bc;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 24px;
+  }
+  h1 { margin: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
+  h1 span { color: var(--cyan); }
+  .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .badge strong { color: var(--text); }
+  .grid-4 {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px; margin-bottom: 22px;
+  }
+  .kpi {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .kpi-val { font-size: 1.4rem; font-weight: 700; margin-top: 4px; }
+  .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .tag-real { color: var(--green); font-weight: 600; }
+  .tag-model { color: var(--purple); font-weight: 600; }
+  .two-col {
+    display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 20px; align-items: start;
+  }
+  @media (max-width: 920px) { .two-col { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 20px;
+  }
+  .card h2 {
+    margin: 0 0 12px; font-size: 1.08rem; display: flex; justify-content: space-between; align-items: center;
+  }
+  .controls {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px; margin-bottom: 18px;
+  }
+  .ctrl label {
+    display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px;
+  }
+  .ctrl label span { color: var(--cyan); font-weight: 600; font-family: ui-monospace, monospace; }
+  input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+  .seg { display: flex; gap: 6px; }
+  .seg button {
+    flex: 1; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--muted); font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    transition: all 0.12s;
+  }
+  .seg button.active {
+    background: rgba(56, 189, 248, 0.16); border-color: var(--cyan); color: var(--text);
+  }
+  table.topo {
+    width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.74rem; text-align: center;
+  }
+  table.topo th, table.topo td { padding: 5px 4px; border: 1px solid var(--border); }
+  table.topo th { background: var(--panel2); color: var(--muted); font-weight: 600; }
+  .cell-self { background: #0f172a; color: #475569; }
+  .cell-nv8 { background: rgba(56, 189, 248, 0.15); color: var(--cyan); font-weight: 700; }
+  .cell-nv12 { background: rgba(52, 211, 153, 0.16); color: var(--green); font-weight: 700; }
+  .cell-nv18 { background: rgba(167, 139, 250, 0.18); color: var(--purple); font-weight: 700; }
+  .cell-sys { background: rgba(248, 113, 113, 0.18); color: var(--red); font-weight: 700; }
+  .cell-node { background: rgba(52, 211, 153, 0.14); color: var(--green); font-weight: 600; }
+  .bar-row {
+    display: grid; grid-template-columns: 54px 1fr 78px; align-items: center; gap: 10px;
+    margin-bottom: 7px; font-size: 0.8rem; font-family: ui-monospace, monospace;
+  }
+  .bar-track {
+    height: 18px; background: var(--panel2); border-radius: 6px; overflow: hidden;
+    display: flex; position: relative; border: 1px solid #1e293b;
+  }
+  .bar-fill { height: 100%; transition: width 0.2s ease; }
+  .bar-bubble {
+    height: 100%; background: repeating-linear-gradient(
+      45deg, rgba(248, 113, 113, 0.22), rgba(248, 113, 113, 0.22) 6px,
+      rgba(248, 113, 113, 0.08) 6px, rgba(248, 113, 113, 0.08) 12px
+    );
+    transition: width 0.2s ease;
+  }
+  .stack-row { margin-bottom: 12px; }
+  .stack-head {
+    display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px;
+    font-family: ui-monospace, monospace;
+  }
+  .stack-track {
+    height: 24px; background: var(--panel2); border-radius: 7px; overflow: hidden; display: flex;
+    border: 1px solid var(--border);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .verdict {
+    padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--panel2); margin-top: 14px; font-size: 0.88rem;
+  }
+  .verdict strong { color: var(--cyan); }
+  pre.env {
+    background: #080c14; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; font-size: 0.78rem; color: var(--green); overflow-x: auto; margin: 10px 0 0;
+  }
+  footer {
+    margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border);
+    font-size: 0.82rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span>a800-ep-xray</span> — 8-GPU NVLink &amp; MoE EP Straggler Explorer</h1>
+      <div class="subtitle">
+        Hardware-calibrated NVIDIA A800-SXM4-80GB (400 GB/s NV8) fabric doctor &amp; EP8 vs TP8 Zipf straggler simulator.
+      </div>
+    </div>
+    <div class="badge-row">
+      <div class="badge"><span class="tag-real">● REAL HW</span> 8× NVIDIA A800-SXM4-80GB</div>
+      <div class="badge"><span class="tag-model">● ANALYTICAL</span> EP8 vs TP8 Crossover</div>
+      <div class="badge"><a href="https://github.com/tyfuser/a800-ep-xray">GitHub Repo ↗</a></div>
+    </div>
+  </header>
+
+  <section class="grid-4">
+    <div class="kpi">
+      <div class="kpi-label">Captured NVLink Fabric <span class="tag-real">(Real)</span></div>
+      <div class="kpi-val" style="color:var(--cyan)">NV8 · 400 GB/s</div>
+      <div class="kpi-sub">8 × 25 GB/s uni-dir (33% less than A100 NV12)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">HBM2e float4 Probe <span class="tag-real">(Real)</span></div>
+      <div class="kpi-val" style="color:var(--green)">747.4 GB/s</div>
+      <div class="kpi-sub">108 SMs · 80 GB HBM2e · 5120-bit @ 1593 MHz</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">PCIe Gen4 x16 Pinned <span class="tag-real">(Real)</span></div>
+      <div class="kpi-val" style="color:var(--text)">25.4 / 25.9 GB/s</div>
+      <div class="kpi-sub">Measured H2D / D2H (128 MiB × 10)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">NIC NUMA Asymmetry <span class="tag-real">(Real)</span></div>
+      <div class="kpi-val" style="color:var(--red)">GPU0–3 SYS</div>
+      <div class="kpi-sub">GPU4–7 NODE → enable <code>NCCL_PXN_DISABLE=0</code></div>
+    </div>
+  </section>
+
+  <div class="two-col">
+    <!-- Left Column: 8-GPU Fabric Matrix -->
+    <div>
+      <div class="card">
+        <h2>
+          <span>8-GPU NVLink &amp; NIC Fabric Matrix</span>
+          <span style="font-size:0.78rem;color:var(--muted)" id="topo-label">A800-SXM4 (NV8)</span>
+        </h2>
+        <div style="overflow-x:auto">
+          <table class="topo" id="topo-table"></table>
+        </div>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--cyan)"></span>NV8 (400 GB/s)</span>
+          <span><span class="dot" style="background:var(--green)"></span>NV12 / NODE</span>
+          <span><span class="dot" style="background:var(--purple)"></span>NV18 (900 GB/s)</span>
+          <span><span class="dot" style="background:var(--red)"></span>SYS (Cross-NUMA UPI)</span>
+        </div>
+        <pre class="env"># Auto-generated NCCL fixes for captured 8x A800-SXM4 topology
+export NCCL_P2P_LEVEL=NVL
+export NCCL_NET_GDR_LEVEL=SYS
+export NCCL_PXN_DISABLE=0
+export OMP_NUM_THREADS=8</pre>
+      </div>
+
+      <div class="card">
+        <h2><span>Cross-Fabric AllToAll Comparison</span><span class="tag-model" style="font-size:0.76rem">ANALYTICAL</span></h2>
+        <div id="fabric-compare"></div>
+      </div>
+    </div>
+
+    <!-- Right Column: Interactive MoE EP8 vs TP8 Explorer -->
+    <div>
+      <div class="card">
+        <h2>
+          <span>MoE EP8 vs TP8 Straggler Bubble Simulator</span>
+          <span class="tag-model" style="font-size:0.76rem">INTERACTIVE</span>
+        </h2>
+
+        <div class="controls">
+          <div class="ctrl">
+            <label>GPU Fabric Profile</label>
+            <div class="seg" id="gpu-seg">
+              <button data-gpu="a800" class="active">A800 (400)</button>
+              <button data-gpu="a100">A100 (600)</button>
+              <button data-gpu="h100">H100 (900)</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>AllToAll Dispatch Dtype</label>
+            <div class="seg" id="dtype-seg">
+              <button data-dtype="fp16" class="active">FP16 / BF16</button>
+              <button data-dtype="fp8">FP8 (1B)</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Zipf Routing Skew (α) <span id="skew-val">1.40</span></label>
+            <input type="range" id="skew" min="0" max="1.8" step="0.05" value="1.4" />
+          </div>
+          <div class="ctrl">
+            <label>Global Batch Tokens <span id="batch-val">2048</span></label>
+            <input type="range" id="batch" min="256" max="8192" step="256" value="2048" />
+          </div>
+          <div class="ctrl">
+            <label>Total MoE Experts <span id="exp-val">64</span></label>
+            <input type="range" id="experts" min="64" max="256" step="64" value="64" />
+          </div>
+          <div class="ctrl">
+            <label>Top-K Active Experts <span id="topk-val">8</span></label>
+            <input type="range" id="topk" min="2" max="8" step="2" value="8" />
+          </div>
+        </div>
+
+        <h3 style="margin:6px 0 10px;font-size:0.88rem;color:var(--muted)">
+          EP8 Per-GPU Routed Token Load &amp; Straggler Idle Bubble
+          (<span id="imbalance-txt" style="color:var(--red)"></span>)
+        </h3>
+        <div id="gpu-bars"></div>
+
+        <h3 style="margin:18px 0 10px;font-size:0.88rem;color:var(--muted)">
+          Single MoE Layer Latency: EP8 (AllToAll) vs TP8 (AllReduce)
+        </h3>
+        <div id="latency-bars"></div>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--yellow)"></span>AllToAll / AllReduce Comm</span>
+          <span><span class="dot" style="background:var(--green)"></span>Uniform Compute</span>
+          <span><span class="dot" style="background:var(--red)"></span>Zipf Straggler Bubble</span>
+        </div>
+
+        <div class="verdict" id="verdict-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Built with <strong>a800-ep-xray</strong> · Zero-dependency CLI + CUDA micro-probe</span>
+    <span>Real hardware telemetry from NVIDIA A800-SXM4-80GB · Analytical EP8/TP8 model</span>
+  </footer>
+</div>
+
+<script>
+const PROFILES = {
+  a800: { name: "NVIDIA A800-SXM4 (NV8)", linkTag: "NV8", cellCls: "cell-nv8", uni: 200, eff: 0.78, hbm: 2039, fp16: 312, fp8: 312, latUs: 28 },
+  a100: { name: "NVIDIA A100-SXM4 (NV12)", linkTag: "NV12", cellCls: "cell-nv12", uni: 300, eff: 0.80, hbm: 2039, fp16: 312, fp8: 312, latUs: 24 },
+  h100: { name: "NVIDIA H100-SXM5 (NV18)", linkTag: "NV18", cellCls: "cell-nv18", uni: 450, eff: 0.82, hbm: 3350, fp16: 989, fp8: 1979, latUs: 18 },
+};
+
+const state = { gpu: "a800", dtype: "fp16", skew: 1.4, batch: 2048, experts: 64, topk: 8 };
+
+function simulate(cfg) {
+  const p = PROFILES[cfg.gpu];
+  const W = 8, hidden = 7168, ffn = 2048;
+  const bElem = cfg.dtype === "fp8" ? 1 : 2;
+  const totalRouted = cfg.batch * cfg.topk;
+  const uniform = totalRouted / W;
+
+  const weights = [];
+  let sumW = 0;
+  for (let r = 0; r < cfg.experts; r++) {
+    const w = 1 / Math.pow(r + 1, cfg.skew);
+    weights.push(w);
+    sumW += w;
+  }
+  const gpuLoads = new Array(W).fill(0);
+  const perGpu = cfg.experts / W;
+  for (let e = 0; e < cfg.experts; e++) {
+    const g = Math.min(W - 1, Math.floor(e / perGpu));
+    gpuLoads[g] += totalRouted * (weights[e] / sumW);
+  }
+  const hottest = Math.max(...gpuLoads);
+  const imbalance = hottest / Math.max(1e-9, uniform);
+
+  const effUni = p.uni * p.eff;
+  const remoteFrac = (W - 1) / W;
+  const localTok = cfg.batch / W;
+  const dispBytes = localTok * cfg.topk * hidden * bElem * remoteFrac;
+  const combBytes = localTok * cfg.topk * hidden * 2 * remoteFrac;
+  const incast = 0.5 * (1 + imbalance);
+
+  const epComm = ((dispBytes + combBytes) * incast) / (effUni * 1e6) + (2 * p.latUs) / 1000;
+  const effTflops = (cfg.dtype === "fp8" ? p.fp8 : p.fp16) * 0.55;
+  const flopsTok = 6 * hidden * ffn;
+  const hbmFloor = ((cfg.experts / W) * 3 * hidden * ffn * bElem) / (p.hbm * 0.72 * 1e6);
+
+  const epCompUniform = Math.max((uniform * flopsTok) / (effTflops * 1e9), hbmFloor);
+  const epCompStrag = Math.max((hottest * flopsTok) / (effTflops * 1e9), hbmFloor);
+  const epBubble = Math.max(0, epCompStrag - epCompUniform);
+  const epTotal = epComm + epCompStrag;
+
+  const tpBytes = cfg.batch * hidden * 2 * 2 * remoteFrac;
+  const tpComm = tpBytes / (effUni * 1e6) + (p.latUs * 0.8) / 1000;
+  const tpWeightBytes = Math.min(cfg.experts, Math.max(cfg.topk, totalRouted)) * (3 * hidden * (ffn / W) * bElem);
+  const tpHbmFloor = tpWeightBytes / (p.hbm * 0.72 * 1e6);
+  const tpComp = Math.max((totalRouted * (flopsTok / W)) / (effTflops * 1e9), tpHbmFloor);
+  const tpTotal = tpComm + tpComp;
+
+  const fp8Save = ((localTok * cfg.topk * hidden * 1 * remoteFrac) * incast) / (effUni * 1e6);
+
+  return { gpuLoads, uniform, hottest, imbalance, epComm, epCompUniform, epBubble, epTotal, tpComm, tpComp, tpTotal, fp8Save };
+}
+
+function renderTopo() {
+  const p = PROFILES[state.gpu];
+  document.getElementById("topo-label").textContent = p.name;
+  const cols = ["GPU0","GPU1","GPU2","GPU3","GPU4","GPU5","GPU6","GPU7","NIC0","NIC1","NUMA"];
+  let html = "<thead><tr><th></th>" + cols.map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
+  for (let i = 0; i < 8; i++) {
+    html += `<tr><th>GPU${i}</th>`;
+    for (let j = 0; j < 8; j++) {
+      if (i === j) html += `<td class="cell-self">X</td>`;
+      else html += `<td class="${p.cellCls}">${p.linkTag}</td>`;
+    }
+    const nicLink = i < 4 ? "SYS" : "NODE";
+    const nicCls = i < 4 ? "cell-sys" : "cell-node";
+    html += `<td class="${nicCls}">${nicLink}</td><td class="${nicCls}">${nicLink}</td>`;
+    html += `<td>${i < 4 ? "0" : "1"}</td></tr>`;
+  }
+  html += "</tbody>";
+  document.getElementById("topo-table").innerHTML = html;
+}
+
+function render() {
+  renderTopo();
+  const res = simulate(state);
+  document.getElementById("skew-val").textContent = state.skew.toFixed(2);
+  document.getElementById("batch-val").textContent = state.batch;
+  document.getElementById("exp-val").textContent = state.experts;
+  document.getElementById("topk-val").textContent = state.topk;
+  document.getElementById("imbalance-txt").textContent = `Max/Mean = ${res.imbalance.toFixed(2)}×`;
+
+  const maxLoad = res.hottest || 1;
+  document.getElementById("gpu-bars").innerHTML = res.gpuLoads.map((toks, idx) => {
+    const pct = (toks / maxLoad) * 100;
+    const bubblePct = Math.max(0, 100 - pct);
+    const hot = toks > res.uniform * 1.3;
+    const color = hot ? "var(--red)" : (toks > res.uniform * 1.05 ? "var(--yellow)" : "var(--green)");
+    return `<div class="bar-row">
+      <div>GPU${idx}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>
+        <div class="bar-bubble" style="width:${bubblePct.toFixed(1)}%"></div>
+      </div>
+      <div style="text-align:right">${Math.round(toks)} tok</div>
+    </div>`;
+  }).join("");
+
+  const maxMs = Math.max(res.epTotal, res.tpTotal, 0.01);
+  const epCommP = (res.epComm / maxMs) * 100;
+  const epCompP = (res.epCompUniform / maxMs) * 100;
+  const epBubP = (res.epBubble / maxMs) * 100;
+  const tpCommP = (res.tpComm / maxMs) * 100;
+  const tpCompP = (res.tpComp / maxMs) * 100;
+
+  document.getElementById("latency-bars").innerHTML = `
+    <div class="stack-row">
+      <div class="stack-head"><span>EP8 (AllToAll + Straggler)</span><span><strong>${res.epTotal.toFixed(3)} ms</strong> (Comm ${res.epComm.toFixed(3)} + Bubble ${res.epBubble.toFixed(3)})</span></div>
+      <div class="stack-track">
+        <div style="width:${epCommP}%;background:var(--yellow)"></div>
+        <div style="width:${epCompP}%;background:var(--green)"></div>
+        <div style="width:${epBubP}%;background:var(--red)"></div>
+      </div>
+    </div>
+    <div class="stack-row">
+      <div class="stack-head"><span>TP8 (AllReduce, Zero Skew)</span><span><strong>${res.tpTotal.toFixed(3)} ms</strong> (AllReduce ${res.tpComm.toFixed(3)} + Comp ${res.tpComp.toFixed(3)})</span></div>
+      <div class="stack-track">
+        <div style="width:${tpCommP}%;background:var(--yellow)"></div>
+        <div style="width:${tpCompP}%;background:var(--green)"></div>
+      </div>
+    </div>`;
+
+  let rec = "Tie — consider Hybrid EP4 × TP2";
+  if (res.epTotal < res.tpTotal * 0.97) rec = "EP8 (Expert Parallelism) wins";
+  else if (res.tpTotal < res.epTotal * 0.97) rec = "TP8 wins — Zipf skew + NVLink AllToAll bottleneck dominates EP8";
+
+  document.getElementById("verdict-box").innerHTML =
+    `<strong>Recommendation:</strong> ${rec}.<br/>` +
+    `<span style="color:var(--muted)">AllToAll accounts for <strong>${(res.epComm / res.epTotal * 100).toFixed(1)}%</strong> of EP8 layer time; ` +
+    `FP8 dispatch saves ~<strong>${res.fp8Save.toFixed(3)} ms/layer</strong> vs FP16 on ${PROFILES[state.gpu].name}.</span>`;
+
+  // Cross-fabric comparison
+  const all = ["a800", "a100", "h100"].map(k => ({ k, p: PROFILES[k], r: simulate({ ...state, gpu: k }) }));
+  const maxAll = Math.max(...all.map(x => x.r.epTotal), 0.01);
+  document.getElementById("fabric-compare").innerHTML = all.map(({ k, p, r }) => {
+    const w = (r.epTotal / maxAll) * 100;
+    const col = k === "a800" ? "var(--cyan)" : (k === "a100" ? "var(--green)" : "var(--purple)");
+    return `<div class="stack-row">
+      <div class="stack-head"><span>${p.name}</span><span>EP8: <strong>${r.epTotal.toFixed(3)} ms</strong> (Comm ${r.epComm.toFixed(3)} ms)</span></div>
+      <div class="stack-track"><div style="width:${w}%;background:${col}"></div></div>
+    </div>`;
+  }).join("");
+}
+
+document.querySelectorAll("#gpu-seg button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#gpu-seg button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.gpu = btn.dataset.gpu;
+    render();
+  });
+});
+document.querySelectorAll("#dtype-seg button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#dtype-seg button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.dtype = btn.dataset.dtype;
+    render();
+  });
+});
+["skew", "batch", "experts", "topk"].forEach(id => {
+  document.getElementById(id).addEventListener("input", e => {
+    state[id] = parseFloat(e.target.value);
+    render();
+  });
+});
+
+render();
+</script>
+</body>
+</html>

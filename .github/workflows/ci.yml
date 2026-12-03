@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package and pytest
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . pytest
+      - name: Run pytest
+        run: pytest -v
+      - name: Smoke test CLI
+        run: |
+          a800-ep-xray check --demo --no-color
+          a800-ep-xray simulate --gpu a800 --experts 64 --top-k 8 --skew 1.4 --no-color
+          a800-ep-xray topo --file examples/a800_sxm4_8gpu_topo.txt --no-color

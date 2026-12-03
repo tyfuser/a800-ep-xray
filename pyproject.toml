@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "a800-ep-xray"
+version = "0.1.0"
+description = "8-GPU NVIDIA A800 (400 GB/s NVLink) Fabric Doctor & MoE Expert-Parallel Straggler Visualizer"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [{name = "Yifan Tang", email = "yifant584@gmail.com"}]
+keywords = ["nvidia", "a800", "nvlink", "moe", "expert-parallelism", "nccl", "alltoall", "deepseek", "qwen"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: System :: Hardware",
+]
+
+[project.scripts]
+a800-ep-xray = "a800_ep_xray.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

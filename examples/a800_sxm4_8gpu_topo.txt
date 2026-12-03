@@ -1,0 +1,21 @@
+	GPU0	GPU1	GPU2	GPU3	GPU4	GPU5	GPU6	GPU7	NIC0	NIC1	CPU Affinity	NUMA Affinity	GPU NUMA ID
+GPU0	 X 	NV8	NV8	NV8	NV8	NV8	NV8	NV8	SYS	SYS	0-31,64-95	0		N/A
+GPU1	NV8	 X 	NV8	NV8	NV8	NV8	NV8	NV8	SYS	SYS	0-31,64-95	0		N/A
+GPU2	NV8	NV8	 X 	NV8	NV8	NV8	NV8	NV8	SYS	SYS	0-31,64-95	0		N/A
+GPU3	NV8	NV8	NV8	 X 	NV8	NV8	NV8	NV8	SYS	SYS	0-31,64-95	0		N/A
+GPU4	NV8	NV8	NV8	NV8	 X 	NV8	NV8	NV8	NODE	NODE	32-63,96-127	1		N/A
+GPU5	NV8	NV8	NV8	NV8	NV8	 X 	NV8	NV8	NODE	NODE	32-63,96-127	1		N/A
+GPU6	NV8	NV8	NV8	NV8	NV8	NV8	 X 	NV8	NODE	NODE	32-63,96-127	1		N/A
+GPU7	NV8	NV8	NV8	NV8	NV8	NV8	NV8	 X 	NODE	NODE	32-63,96-127	1		N/A
+NIC0	SYS	SYS	SYS	SYS	NODE	NODE	NODE	NODE	 X 	PIX				
+NIC1	SYS	SYS	SYS	SYS	NODE	NODE	NODE	NODE	PIX	 X 				
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
